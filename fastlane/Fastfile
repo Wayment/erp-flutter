@@ -1,0 +1,152 @@
+# This file contains the fastlane.tools configuration
+# You can find the documentation at https://docs.fastlane.tools
+#
+# For a list of all available actions, check out
+#
+#     https://docs.fastlane.tools/actions
+#
+# For a list of all available plugins, check out
+#
+#     https://docs.fastlane.tools/plugins/available-plugins
+#
+
+# Uncomment the line if you want fastlane to automatically update itself
+# update_fastlane
+
+default_platform(:ios)
+
+platform :ios do
+
+  scheme_name = "ERP-Dev"
+  app_identifier = "com.yishen.laihuierp"
+  pgy_api_key = "bd91f694f0c2768135260654b740e725"
+  output_path = "./build"
+  branch = "dev-2.0"
+
+  team_id = "9JKSB8G9CF"
+  appstoreapi_keyid = "NNK6P5QCPF"
+  appstoreapi_issuerid = "ea709d11-a6de-4512-b6a9-9abfc9c454bb"
+  appstoreapi_keyfilepath = "./fastlane/AuthKey_NNK6P5QCPF.p8"
+
+    # 构建，打包，签名 export_method: app-store、ad-hoc、development、enterprise
+  export_method = "development"
+  buildlog_path = "./fastlane/fastlanelog"
+
+
+  lane :custom_lane do
+    # add actions here: https://docs.fastlane.tools/actions
+  end
+
+  lane :dev do
+    export_method = "development"
+    dev_pgyer_export
+  end
+
+  lane :adhoc do |options|
+    scheme_name = "ERP"
+    export_method = "ad-hoc"
+    pgyer_export
+  end
+
+  lane :appstore do |options|
+    scheme_name = "ERP"
+    export_method = "app-store"
+    appstore_upload
+  end
+
+
+  lane :dev_pgyer_export do |options|
+    api_key = app_store_connect_api_key(
+      key_id: appstoreapi_keyid,
+      issuer_id: appstoreapi_issuerid,
+      key_filepath: appstoreapi_keyfilepath,
+      duration: 1200, 
+      in_house: false, 
+    )
+
+    output_path = output_path + "/" + scheme_name + "/" + export_method
+    cert(output_path: output_path, api_key: api_key, development: true)
+    sigh(output_path: output_path, readonly: false, development: true, app_identifier: app_identifier)
+
+
+    gym(
+      scheme: scheme_name,
+      export_method: export_method, 
+      configuration: "Release",
+      clean: true,
+      include_bitcode: false,
+      buildlog_path: buildlog_path,
+      output_directory: output_path,
+    )
+
+    pgyer(api_key: pgy_api_key, install_type: "1", update_description: "update by fastlane")
+  end
+
+  lane :pgyer_export do |options|
+    api_key = app_store_connect_api_key(
+      key_id: appstoreapi_keyid,
+      issuer_id: appstoreapi_issuerid,
+      key_filepath: appstoreapi_keyfilepath,
+      duration: 1200, 
+      in_house: false, 
+    )
+
+    output_path = output_path + "/" + scheme_name + "/" + export_method
+    cert(output_path: output_path, api_key: api_key)
+    sigh(output_path: output_path, readonly: false, adhoc: true, app_identifier: app_identifier)
+
+    gym(
+      scheme: scheme_name,
+      export_method: export_method, 
+      configuration: "Release",
+      clean: true,
+      include_bitcode: false,
+      buildlog_path: buildlog_path,
+      output_directory: output_path,
+    )
+
+    pgyer(api_key: pgy_api_key, install_type: "1", update_description: "update by fastlane")
+  end
+
+
+  lane :appstore_upload do |options|
+    api_key = app_store_connect_api_key(
+      key_id: appstoreapi_keyid,
+      issuer_id: appstoreapi_issuerid,
+      key_filepath: appstoreapi_keyfilepath,
+      duration: 1200, 
+      in_house: false, 
+    )
+
+    # appstore保存每一次打包文件
+    output_path = output_path + "/" + scheme_name + "/" + export_method 
+    version = get_version_number(
+      target: scheme_name
+    )
+    time = Time.new
+    output_path = output_path + "/" + version + "(" + get_build_number + ")" + time.strftime("%Y-%m-%d %H:%M")
+
+    cert(output_path: output_path, api_key: api_key)
+    sigh(output_path: output_path, readonly: false, adhoc: false, app_identifier: app_identifier)
+
+    gym(
+      scheme: scheme_name,
+      export_method: export_method, 
+      configuration: "Release",
+      clean: true,
+      include_bitcode: false,
+      buildlog_path: buildlog_path,
+      output_directory: output_path,
+    )
+    #这里只上传，不分发
+    upload_to_testflight(
+      api_key:api_key,
+      app_identifier:app_identifier,
+      skip_submission: true ,
+      skip_waiting_for_build_processing: true,
+      team_id:team_id,
+    )
+
+  end
+
+end
